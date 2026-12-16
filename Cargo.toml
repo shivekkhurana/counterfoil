@@ -1,0 +1,29 @@
+[package]
+name = "counterfoil"
+version = "0.1.0"
+edition = "2024"
+description = "Immutable double-entry books on SQLite, with a CLI, an HTTP server and a Rust SDK"
+
+[features]
+default = ["server", "client"]
+server = ["dep:axum"]
+client = ["dep:reqwest"]
+
+[dependencies]
+axum = { version = "0.8", optional = true }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+clap = { version = "4", features = ["derive", "env"] }
+futures-util = "0.3"
+regex = "1"
+reqwest = { version = "0.13", optional = true, default-features = false, features = ["json", "query"] }
+rust_decimal = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "regexp"] }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+
+[[bin]]
+name = "counterfoil"
+required-features = ["server", "client"]
