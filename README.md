@@ -8,6 +8,92 @@ can work on a local file or a server. Every command and endpoint speaks JSON.
 A counterfoil is the half of a cheque or receipt you keep: the permanent
 record of what was issued.
 
+## Why counterfoil exists
+
+Counterfoil is books for agents first.
+
+More and more bookkeeping will be written by software agents: one imports
+bank statements, another files expenses from receipts, a third reconciles
+invoices. Agents are fast, but they make mistakes, and several of them
+writing to the same books at once is a multiplayer problem. Accounting is an
+unforgiving domain. A wrong amount, a silently overwritten entry or a lost
+edit is not a cosmetic bug; exactness is the whole point.
+
+So counterfoil is built around three promises:
+
+- **Nothing is ever lost.** Every write is an append-only commit. A mistake
+  is fixed by a new commit, and the mistake stays visible in the history,
+  with who made it and when.
+- **Nobody overwrites anybody.** Every update names the version it expects.
+  If another agent or person changed that record first, the write fails with
+  a conflict instead of clobbering their work.
+- **The books always add up.** A transaction that does not balance is
+  rejected at the door, and `verify` proves the history has not been
+  tampered with.
+
+### Inspired by plain-text accounting
+
+[Ledger](https://ledger-cli.org), [hledger](https://hledger.org) and
+[Beancount](https://beancount.github.io) showed that double-entry books can be
+simple, honest and owned by you. Counterfoil keeps their vocabulary on
+purpose: accounts, transactions, postings, commodities, prices, costs,
+statuses and tags mean exactly what they mean there, and the reports
+(`balance`, `register`, `balancesheet`, `incomestatement`) behave the same
+way.
+
+Plain text works beautifully for one person and a text editor. It works less
+well for many concurrent writers that talk JSON: there is no record identity,
+no per-record concurrency check, and history lives in whatever version
+control you remember to use. Counterfoil keeps the model and moves the
+storage into SQLite, where every record has a stable id and every change is a
+commit.
+
+### Inspired by Datomic
+
+From [Datomic](https://www.datomic.com) comes the idea that the database is an
+accumulation of facts over time. Counterfoil never updates in place: commits
+and record versions are append-only, enforced by SQLite triggers, and the
+current tables are only a projection that `rebuild` can regenerate. You can
+read any record as of any commit and ask who changed a single field.
+
+### Simple on purpose
+
+One SQLite file, one binary. No daemon you must run, no schema you must
+design, no plugin system. Use it as a library, a CLI or an HTTP server; they
+share one model and every command speaks JSON, which is what agents read and
+write best.
+
+## A quick tour
+
+```sh
+cargo build --release
+export COUNTERFOIL_BOOKS=demo.sqlite
+cf=./target/release/counterfoil
+
+# Open some accounts
+$cf --writer asha add account --data '{"name":"Assets:Bank","type":"asset"}'
+$cf --writer asha add account --data '{"name":"Expenses:Food","type":"expense"}'
+$cf --writer asha add account --data '{"name":"Income:Salary","type":"revenue"}'
+
+# Record a salary and a lunch; the last posting's amount is inferred
+$cf --writer payroll-agent add transaction --data '{"date":"2025-04-01","description":"April salary","postings":[{"account":"Assets:Bank","amount":"INR 100000"},{"account":"Income:Salary"}]}'
+$cf --writer expense-agent add transaction --data '{"date":"2025-04-03","description":"Lunch","tags":[{"name":"trip","value":"goa"}],"postings":[{"account":"Expenses:Food","amount":"INR 500"},{"account":"Assets:Bank"}]}'
+
+# Reports, in hledger's terms
+$cf balance
+$cf register food
+$cf incomestatement -M
+
+# An unbalanced transaction is rejected
+$cf --writer expense-agent add transaction --data '{"date":"2025-04-04","description":"Oops","postings":[{"account":"Expenses:Food","amount":"INR 500"},{"account":"Assets:Bank","amount":"INR -400"}]}'
+# {"error":{"code":"unbalanced","residual":[{"commodity":"INR","quantity":"100"}]}}
+
+# Who changed what, and is the history intact?
+$cf history --id 5
+$cf verify
+# {"commits":5,"ok":true}
+```
+
 ## How it stores the books
 
 - **Commits are the source of truth.** Every write is one commit: who
