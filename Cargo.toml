@@ -3,6 +3,8 @@ name = "counterfoil"
 version = "0.1.0"
 edition = "2024"
 description = "Immutable double-entry books on SQLite, with a CLI, an HTTP server and a Rust SDK"
+license = "MIT"
+repository = "https://github.com/shivekkhurana/counterfoil"
 
 [features]
 default = ["server", "client"]

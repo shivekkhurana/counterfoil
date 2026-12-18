@@ -233,3 +233,7 @@ default; turn them off to embed only the store.
 
 Importing hledger journals is left to scripts: they can send commits through
 the CLI, the SDK or the HTTP API.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
